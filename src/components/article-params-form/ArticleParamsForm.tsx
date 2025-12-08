@@ -1,6 +1,6 @@
 import { ArrowButton } from 'src/ui/arrow-button';
 import { Button } from 'src/ui/button';
-import { useState, useRef, FormEvent, useEffect } from 'react';
+import { useState, useRef, FormEvent, useEffect, ReactElement } from 'react';
 import { Text } from 'src/ui/text';
 import styles from './ArticleParamsForm.module.scss';
 import { Select } from 'src/ui/select';
@@ -19,61 +19,110 @@ import clsx from 'clsx';
 
 interface ArticleParamsFormProps {
 	onApply?: (styles: ArticleStateType) => void;
+	currentArticleState?: ArticleStateType;
 	showWarnings?: boolean;
 }
 
-export const ArticleParamsForm = ({ onApply }: ArticleParamsFormProps) => {
+export const ArticleParamsForm = ({
+	onApply,
+	currentArticleState: externalArticleState = defaultArticleState,
+}: ArticleParamsFormProps): ReactElement => {
 	const [isMenuOpen, setMenuOpened] = useState(false);
+
 	const [articleState, setArticleState] =
-		useState<ArticleStateType>(defaultArticleState);
-	const [resetCounter, setResetCounter] = useState(0);
+		useState<ArticleStateType>(externalArticleState);
 	const sidebarRef = useRef<HTMLDivElement>(null);
+
+	useEffect(() => {
+		setArticleState(externalArticleState);
+	}, [externalArticleState]);
 
 	useEffect(() => {
 		const saved = localStorage.getItem('articleStyles');
 		if (saved) {
 			try {
 				const parsed = JSON.parse(saved);
-				setArticleState(parsed);
 
-				if (onApply) {
-					onApply(parsed);
+				if (
+					!externalArticleState ||
+					JSON.stringify(externalArticleState) ===
+						JSON.stringify(defaultArticleState)
+				) {
+					setArticleState(parsed);
+					if (onApply) {
+						onApply(parsed);
+					}
 				}
-			} catch {}
+			} catch (error) {
+				console.error('Error parsing saved styles:', error);
+			}
 		}
-	}, [onApply]);
+	}, []);
 	useEffect(() => {
 		localStorage.setItem('articleStyles', JSON.stringify(articleState));
 	}, [articleState]);
 
+	useEffect(() => {
+		const handleClickOutside = (event: MouseEvent) => {
+			if (
+				sidebarRef.current &&
+				!sidebarRef.current.contains(event.target as Node) &&
+				isMenuOpen
+			) {
+				setMenuOpened(false);
+			}
+		};
+
+		const handleEscapeKey = (event: KeyboardEvent) => {
+			if (event.key === 'Escape' && isMenuOpen) {
+				setMenuOpened(false);
+			}
+		};
+
+		if (isMenuOpen) {
+			document.addEventListener('mousedown', handleClickOutside);
+			document.addEventListener('keydown', handleEscapeKey);
+		}
+
+		return () => {
+			document.removeEventListener('mousedown', handleClickOutside);
+			document.removeEventListener('keydown', handleEscapeKey);
+		};
+	}, [isMenuOpen]);
+
 	const handleFontFamilyChange = (selected: OptionType) => {
-		setArticleState((prev) => ({ ...prev, fontFamilyOption: selected }));
+		const newState = { ...articleState, fontFamilyOption: selected };
+		setArticleState(newState);
 	};
 
 	const handleFontSizeChange = (selected: OptionType) => {
-		setArticleState((prev) => ({ ...prev, fontSizeOption: selected }));
+		const newState = { ...articleState, fontSizeOption: selected };
+		setArticleState(newState);
 	};
 
 	const handleFontColorChange = (selected: OptionType) => {
-		setArticleState((prev) => ({ ...prev, fontColor: selected }));
+		const newState = { ...articleState, fontColor: selected };
+		setArticleState(newState);
 	};
 
 	const handleBackgroundColorChange = (selected: OptionType) => {
-		setArticleState((prev) => ({ ...prev, backgroundColor: selected }));
+		const newState = { ...articleState, backgroundColor: selected };
+		setArticleState(newState);
 	};
 
 	const handleContentWidthChange = (selected: OptionType) => {
-		setArticleState((prev) => ({ ...prev, contentWidth: selected }));
+		const newState = { ...articleState, contentWidth: selected };
+		setArticleState(newState);
 	};
 
 	const handleReset = () => {
 		setArticleState(defaultArticleState);
-		setResetCounter((c) => c + 1);
-		setMenuOpened(false);
 
 		if (onApply) {
 			onApply(defaultArticleState);
 		}
+
+		setMenuOpened(false);
 	};
 
 	const handleFormSubmit = (e: FormEvent) => {
@@ -104,7 +153,6 @@ export const ArticleParamsForm = ({ onApply }: ArticleParamsFormProps) => {
 
 					<fieldset className={styles.fieldSet}>
 						<Select
-							key={`font-family-${resetCounter}`}
 							selected={articleState.fontFamilyOption}
 							options={fontFamilyOptions}
 							title={'Шрифт'}
@@ -112,7 +160,6 @@ export const ArticleParamsForm = ({ onApply }: ArticleParamsFormProps) => {
 							onClose={() => {}}
 						/>
 						<RadioGroup
-							key={`font-size-${resetCounter}`}
 							name={'fontSize'}
 							options={fontSizeOptions}
 							selected={articleState.fontSizeOption}
@@ -120,7 +167,6 @@ export const ArticleParamsForm = ({ onApply }: ArticleParamsFormProps) => {
 							onChange={handleFontSizeChange}
 						/>
 						<Select
-							key={`font-color-${resetCounter}`}
 							selected={articleState.fontColor}
 							options={fontColors}
 							title={'Цвет шрифта'}
@@ -131,7 +177,6 @@ export const ArticleParamsForm = ({ onApply }: ArticleParamsFormProps) => {
 
 					<fieldset className={clsx(styles.fieldSet, styles.contentFieldSet)}>
 						<Select
-							key={`background-${resetCounter}`}
 							selected={articleState.backgroundColor}
 							options={backgroundColors}
 							title={'Цвет фона'}
@@ -139,7 +184,6 @@ export const ArticleParamsForm = ({ onApply }: ArticleParamsFormProps) => {
 							onClose={() => {}}
 						/>
 						<Select
-							key={`content-width-${resetCounter}`}
 							selected={articleState.contentWidth}
 							options={contentWidthArr}
 							title={'Ширина контента'}
